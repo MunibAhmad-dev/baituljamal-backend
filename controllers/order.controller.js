@@ -15,15 +15,17 @@ exports.placeOrder = async (req, res) => {
   let isKitOrder = false
   const productIds = items.map(i => i.productId).filter(Boolean)
   if (productIds.length > 0) {
-    const prods = await prisma.product.findMany({
-      where:  { id: { in: productIds } },
-      select: { categorySlug: true },
-    })
-    const catSlugs = [...new Set(prods.map(p => p.categorySlug).filter(Boolean))]
-    if (catSlugs.length > 0) {
-      const kitCount = await prisma.category.count({ where: { slug: { in: catSlugs }, isKit: true } })
-      isKitOrder = kitCount > 0
-    }
+    try {
+      const prods = await prisma.product.findMany({
+        where:  { id: { in: productIds } },
+        select: { categorySlug: true },
+      })
+      const catSlugs = [...new Set(prods.map(p => p.categorySlug).filter(Boolean))]
+      if (catSlugs.length > 0) {
+        const kitCount = await prisma.category.count({ where: { slug: { in: catSlugs }, isKit: true } })
+        isKitOrder = kitCount > 0
+      }
+    } catch { /* isKit migration pending — skip, apply normal delivery */ }
   }
 
   const deliveryFee = isKitOrder || subtotal >= config.freeThreshold ? 0 : config.flatFee
