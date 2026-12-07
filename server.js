@@ -9,7 +9,27 @@ const app = express()
 app.set('trust proxy', 1) // trust Cloudflare / reverse proxy
 
 // ── Middleware ────────────────────────────────────────────────────────────────
-app.use(cors({ origin: process.env.CLIENT_URL || '*', credentials: true }))
+// CLIENT_URL may hold several origins separated by commas.
+const allowedOrigins = new Set(
+  [
+    ...(process.env.CLIENT_URL || '').split(','),
+    'https://baituljamal.com',
+    'https://www.baituljamal.com',
+    'http://localhost:5173',
+  ]
+    .map(o => o.trim().replace(/\/$/, ''))
+    .filter(Boolean)
+)
+const corsOptions = {
+  // Requests without an Origin header (curl, server-to-server, health checks) are allowed.
+  origin: (origin, cb) => cb(null, !origin || allowedOrigins.has(origin)),
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+  maxAge: 86400,
+}
+app.use(cors(corsOptions))
+app.options('*', cors(corsOptions))
 app.use(express.json({ limit: '10mb' }))
 app.use(express.urlencoded({ extended: true }))
 if (process.env.NODE_ENV !== 'test') app.use(morgan('dev'))
