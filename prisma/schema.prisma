@@ -29,8 +29,12 @@ enum PaymentMethod {
 model User {
   id           String   @id @default(cuid())
   name         String
-  phone        String   @unique
-  password     String
+  phone        String?  @unique
+  email        String?  @unique
+  password     String?
+  googleId     String?  @unique
+  avatar       String?
+  authProvider String   @default("phone") // "phone" | "google"
   role         Role     @default(user)
   isActive     Boolean  @default(true)
   refreshToken String?
