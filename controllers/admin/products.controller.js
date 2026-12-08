@@ -137,15 +137,29 @@ exports.uploadImage = async (req, res) => {
   return ok(res, { url })
 }
 
-exports.addGalleryImage = async (req, res) => {
-  if (!req.file) return fail(res, 'No file uploaded', 400)
+exports.removeImage = async (req, res) => {
   const product = await prisma.product.findUnique({ where: { id: req.params.id } })
   if (!product) return notFound(res, 'Product not found')
 
-  const url     = `/uploads/${req.file.filename}`
-  const gallery = Array.isArray(product.gallery) ? [...product.gallery, { url }] : [{ url }]
+  deleteLocalFile(product.image)
+  await prisma.product.update({ where: { id: req.params.id }, data: { image: null } })
+  return ok(res, { image: null })
+}
+
+// Accepts one photo as "image" or several as "images".
+exports.addGalleryImage = async (req, res) => {
+  const files = [...(req.files?.image || []), ...(req.files?.images || []), ...(req.file ? [req.file] : [])]
+  if (!files.length) return fail(res, 'No photo received', 400)
+  const product = await prisma.product.findUnique({ where: { id: req.params.id } })
+  if (!product) {
+    files.forEach(f => deleteLocalFile(`/uploads/${f.filename}`))
+    return notFound(res, 'Product not found')
+  }
+
+  const added   = files.map(f => ({ url: `/uploads/${f.filename}` }))
+  const gallery = [...(Array.isArray(product.gallery) ? product.gallery : []), ...added]
   await prisma.product.update({ where: { id: req.params.id }, data: { gallery } })
-  return ok(res, { url, gallery })
+  return ok(res, { url: added[0].url, added, gallery })
 }
 
 exports.removeGalleryImage = async (req, res) => {

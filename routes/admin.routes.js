@@ -21,7 +21,8 @@ router.delete('/products/:id',                      products.remove)
 
 // Images
 router.post  ('/products/:id/image',   upload.single('image'),  products.uploadImage)
-router.post  ('/products/:id/gallery', upload.single('image'),  products.addGalleryImage)
+router.delete('/products/:id/image',   products.removeImage)
+router.post  ('/products/:id/gallery', upload.fields([{ name: 'image', maxCount: 1 }, { name: 'images', maxCount: 12 }]), products.addGalleryImage)
 router.delete('/products/:id/gallery',                          products.removeGalleryImage)
 
 // Catalog
@@ -38,6 +39,7 @@ router.get   ('/categories/:slug',                  categories.get)
 router.put   ('/categories/:slug',                  categories.update)
 router.delete('/categories/:slug',                  categories.remove)
 router.post  ('/categories/:slug/image', upload.single('image'), categories.uploadImage)
+router.delete('/categories/:slug/image', categories.removeImage)
 
 // ── Orders ───────────────────────────────────────────────────────────────────
 router.get   ('/orders',                            orders.list)

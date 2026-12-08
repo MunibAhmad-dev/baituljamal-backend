@@ -19,7 +19,10 @@ const upload = multer({
   limits: { fileSize: 8 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
     const allowed = ['.jpg', '.jpeg', '.png', '.webp']
-    cb(null, allowed.includes(path.extname(file.originalname).toLowerCase()))
+    if (allowed.includes(path.extname(file.originalname).toLowerCase())) return cb(null, true)
+    const err = new Error(`"${file.originalname}" is not a JPG, PNG or WebP photo. iPhone HEIC photos must be converted first.`)
+    err.status = 400
+    cb(err)
   }
 })
 

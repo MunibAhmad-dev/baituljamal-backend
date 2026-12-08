@@ -79,6 +79,14 @@ exports.remove = async (req, res) => {
   return ok(res, { message: 'Category deleted' })
 }
 
+exports.removeImage = async (req, res) => {
+  const cat = await prisma.category.findUnique({ where: { slug: req.params.slug } })
+  if (!cat) return notFound(res, 'Category not found')
+  deleteLocalFile(cat.image)
+  await prisma.category.update({ where: { slug: req.params.slug }, data: { image: null } })
+  return ok(res, { image: null })
+}
+
 exports.uploadImage = async (req, res) => {
   if (!req.file) return fail(res, 'No file uploaded', 400)
   const cat = await prisma.category.findUnique({ where: { slug: req.params.slug } })

@@ -68,6 +68,13 @@ app.use((req, res) => res.status(404).json({ success: false, message: `Route ${r
 // ── Global error handler ──────────────────────────────────────────────────────
 app.use((err, req, res, next) => {
   console.error(err)
+  // Upload too large (multer)
+  if (err.code === 'LIMIT_FILE_SIZE') {
+    return res.status(400).json({ success: false, message: 'Each photo must be smaller than 8 MB.' })
+  }
+  if (err.code === 'LIMIT_FILE_COUNT' || err.code === 'LIMIT_UNEXPECTED_FILE') {
+    return res.status(400).json({ success: false, message: 'Too many photos in one go. Add up to 12 at a time.' })
+  }
   // Prisma unique constraint
   if (err.code === 'P2002') {
     const field = err.meta?.target?.[0] ?? 'field'
