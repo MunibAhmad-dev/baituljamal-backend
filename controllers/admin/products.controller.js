@@ -41,7 +41,7 @@ exports.create = async (req, res) => {
     data: {
       name:          d.name,
       nameUrdu:      d.nameUrdu      ?? null,
-      sku:           d.sku           ?? null,
+      sku:           d.sku?.trim()   || null, // blank means no code (codes must be unique)
       slug:          slugify(d.name),
       categorySlug:  d.categorySlug,
       alsoIn:        toArr(d.alsoIn),
@@ -86,7 +86,7 @@ exports.update = async (req, res) => {
   const data = {}
   if (d.name          !== undefined) data.name          = d.name
   if (d.nameUrdu      !== undefined) data.nameUrdu      = d.nameUrdu
-  if (d.sku           !== undefined) data.sku           = d.sku || null
+  if (d.sku           !== undefined) data.sku           = d.sku?.trim() || null
   if (d.categorySlug  !== undefined) data.categorySlug  = d.categorySlug
   if (d.alsoIn        !== undefined) data.alsoIn        = toArr(d.alsoIn)
   if (d.type          !== undefined) data.type          = d.type

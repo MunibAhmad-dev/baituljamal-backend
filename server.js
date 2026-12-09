@@ -1,5 +1,6 @@
 require('dotenv').config()
 const express   = require('express')
+require('./utils/catchAsyncErrors')
 const cors      = require('cors')
 const morgan    = require('morgan')
 const path      = require('path')
@@ -78,7 +79,8 @@ app.use((err, req, res, next) => {
   // Prisma unique constraint
   if (err.code === 'P2002') {
     const field = err.meta?.target?.[0] ?? 'field'
-    return res.status(409).json({ success: false, message: `${field} already exists` })
+    const names = { sku: 'product code', slug: 'web address', phone: 'phone number', email: 'email' }
+    return res.status(409).json({ success: false, message: `Another record already uses this ${names[field] || field}. Choose a different one.` })
   }
   // Prisma record not found
   if (err.code === 'P2025') {
@@ -87,6 +89,9 @@ app.use((err, req, res, next) => {
   const status = err.status || err.statusCode || 500
   res.status(status).json({ success: false, message: err.message || 'Internal server error' })
 })
+
+// Last line of defence: log a stray failed promise instead of stopping the shop.
+process.on('unhandledRejection', err => console.error('Unhandled rejection:', err))
 
 const PORT = process.env.PORT || 5000
 app.listen(PORT, () => console.log(`Server running on port ${PORT} [${process.env.NODE_ENV || 'development'}]`))
