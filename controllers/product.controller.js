@@ -75,6 +75,6 @@ function productListSelect() {
     price: true, originalPrice: true, image: true, gallery: true,
     colors: true, sizes: true, badge: true, badgeColor: true,
     rating: true, reviewCount: true, featured: true, inStock: true,
-    gradient: true, hasCatalog: true
+    gradient: true, hasCatalog: true, createdAt: true
   }
 }

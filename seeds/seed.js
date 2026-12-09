@@ -59,6 +59,17 @@ const products = [
 ]
 
 async function seed() {
+  // This script wipes every order, product and category. Never let it run on the live shop by accident.
+  const [orders, uploaded] = await Promise.all([
+    prisma.order.count(),
+    prisma.product.count({ where: { image: { startsWith: '/uploads/' } } }),
+  ])
+  if ((orders || uploaded) && !process.argv.includes('--wipe-everything')) {
+    console.error(`Stopped: this database has ${orders} order(s) and ${uploaded} product(s) with uploaded photos.`)
+    console.error('Seeding deletes all of them. Delete products you do not want from the admin instead.')
+    process.exit(1)
+  }
+
   console.log('Clearing tables...')
   await prisma.statusHistory.deleteMany()
   await prisma.orderItem.deleteMany()
