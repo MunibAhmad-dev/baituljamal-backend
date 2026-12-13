@@ -13,7 +13,9 @@ exports.placeOrder = async (req, res) => {
   const email = typed || req.user?.email || ''
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail(res, 'Enter a valid email address', 400)
 
-  const config   = await prisma.siteConfig.findFirst() ?? { freeThreshold: 5000, flatFee: 300 }
+  const config = await prisma.siteConfig
+    .findFirst({ select: { freeThreshold: true, flatFee: true } })
+    .catch(() => null) ?? { freeThreshold: 5000, flatFee: 300 }
   const subtotal = items.reduce((s, i) => s + i.unitPrice * i.qty, 0)
 
   // Check if any item belongs to a kit category → free delivery

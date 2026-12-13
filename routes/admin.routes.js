@@ -47,6 +47,7 @@ router.get   ('/orders/stats',                      orders.stats)
 router.get   ('/orders/:orderId',                   orders.get)
 router.patch ('/orders/:orderId/status',            orders.updateStatus)
 router.patch ('/orders/:orderId/note',              orders.updateNote)
+router.delete('/orders/:orderId',                   orders.remove)
 
 // ── Users ────────────────────────────────────────────────────────────────────
 router.get   ('/users',                             users.list)
@@ -57,6 +58,8 @@ router.patch ('/users/:id/deactivate',              users.deactivate)
 // ── Config ───────────────────────────────────────────────────────────────────
 router.get   ('/config',                            config.get)
 router.put   ('/config',                            config.update)
+router.post  ('/config/logo',                       upload.single('image'), config.uploadLogo)
+router.delete('/config/logo',                       config.removeLogo)
 
 // ── Banners ──────────────────────────────────────────────────────────────────
 router.get   ('/banners',          banners.list)

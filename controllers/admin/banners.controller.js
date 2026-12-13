@@ -1,5 +1,6 @@
 const prisma = require('../../config/prisma')
 const { ok, created, notFound } = require('../../utils/apiResponse')
+const { deleteLocalFile } = require('../../utils/fileHelper')
 
 exports.list = async (req, res, next) => {
   try {
@@ -30,14 +31,17 @@ exports.update = async (req, res, next) => {
     if (sortOrder !== undefined) data.sortOrder = Number(sortOrder) || 0
     if (isActive  !== undefined) data.isActive  = isActive === 'true' || isActive === true
     if (req.file) data.image = `/uploads/${req.file.filename}`
+    const before = req.file ? await prisma.banner.findUnique({ where: { id: req.params.id } }) : null
     const banner = await prisma.banner.update({ where: { id: req.params.id }, data })
+    if (before) deleteLocalFile(before.image)
     return ok(res, banner)
   } catch (e) { next(e) }
 }
 
 exports.remove = async (req, res, next) => {
   try {
-    await prisma.banner.delete({ where: { id: req.params.id } })
+    const banner = await prisma.banner.delete({ where: { id: req.params.id } })
+    deleteLocalFile(banner.image)
     return ok(res, { deleted: true })
   } catch (e) { next(e) }
 }

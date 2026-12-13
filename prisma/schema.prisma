@@ -19,6 +19,7 @@ enum OrderStatus {
   dispatched
   delivered
   cancelled
+  returned
 }
 
 enum PaymentMethod {
@@ -216,6 +217,9 @@ model SiteConfig {
   announcement    String?
   seoTitle        String   @default("Baitul Jamal - Home & Living")
   seoDescription  String?
+  logo            String?
+  logoShowName    Boolean  @default(true)
+  heroStyle       Json?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 

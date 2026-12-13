@@ -1,6 +1,8 @@
 const prisma = require('../../config/prisma')
 const { ok, notFound, fail } = require('../../utils/apiResponse')
 
+const STATUSES = ['placed', 'confirmed', 'processing', 'dispatched', 'delivered', 'cancelled', 'returned']
+
 exports.list = async (req, res) => {
   const { status, payment, phone, from, to, page = 1, limit = 30 } = req.query
   const skip  = (parseInt(page) - 1) * parseInt(limit)
@@ -53,7 +55,7 @@ exports.get = async (req, res) => {
 
 exports.updateStatus = async (req, res) => {
   const { status, note } = req.body
-  if (!status) return fail(res, 'status is required', 400)
+  if (!STATUSES.includes(status)) return fail(res, 'Choose a valid status', 400)
 
   const order = await prisma.order.findFirst({ where: { orderId: req.params.orderId.toUpperCase() } })
   if (!order) return notFound(res, 'Order not found')
@@ -69,6 +71,14 @@ exports.updateStatus = async (req, res) => {
     include: { statusHistory: { orderBy: { at: 'asc' } } }
   })
   return ok(res, updated)
+}
+
+// Removes the order, its items and its history for good.
+exports.remove = async (req, res) => {
+  const order = await prisma.order.findFirst({ where: { orderId: req.params.orderId.toUpperCase() } })
+  if (!order) return notFound(res, 'Order not found')
+  await prisma.order.delete({ where: { id: order.id } })
+  return ok(res, { deleted: order.orderId })
 }
 
 exports.updateNote = async (req, res) => {
@@ -87,7 +97,7 @@ exports.stats = async (req, res) => {
     prisma.order.groupBy({ by: ['status'], _count: { _all: true } }),
     prisma.order.aggregate({
       _sum: { grandTotal: true },
-      where: { status: { not: 'cancelled' } }
+      where: { status: { notIn: ['cancelled', 'returned'] } }
     })
   ])
 
