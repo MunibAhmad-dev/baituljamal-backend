@@ -1,4 +1,5 @@
 const prisma          = require('../config/prisma')
+const { Prisma }      = require('@prisma/client')
 const generateOrderId = require('../utils/generateOrderId')
 const { ok, created, fail, notFound } = require('../utils/apiResponse')
 
@@ -7,6 +8,10 @@ exports.placeOrder = async (req, res) => {
   if (!customer?.name || !customer?.phone || !customer?.address)
     return fail(res, 'customer name, phone and address are required', 400)
   if (!items?.length) return fail(res, 'Order must have at least one item', 400)
+  // Signed-in customers are not asked for an email: their account's is used.
+  const typed = typeof customer.email === 'string' ? customer.email.trim().toLowerCase() : ''
+  const email = typed || req.user?.email || ''
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail(res, 'Enter a valid email address', 400)
 
   const config   = await prisma.siteConfig.findFirst() ?? { freeThreshold: 5000, flatFee: 300 }
   const subtotal = items.reduce((s, i) => s + i.unitPrice * i.qty, 0)
@@ -34,36 +39,51 @@ exports.placeOrder = async (req, res) => {
 
   const phone = customer.phone.replace(/\D/g, '').replace(/^92/, '0')
 
-  const order = await prisma.order.create({
-    data: {
-      orderId,
-      userId:        req.user?.id ?? null,
-      customerName:  customer.name,
-      customerPhone: phone,
-      customerCity:  customer.city  ?? null,
-      customerAddr:  customer.address,
-      customerNotes: customer.notes ?? null,
-      subtotal,
-      deliveryFee,
-      grandTotal,
-      payment: payment === 'bank' ? 'bank' : 'cod',
-      items: {
-        create: items.map(i => ({
-          productId:   i.productId   ?? null,
-          name:        i.name,
-          nameUrdu:    i.nameUrdu    ?? null,
-          image:       i.image       ?? null,
-          size:        i.size        ?? null,
-          qty:         i.qty,
-          unitPrice:   i.unitPrice,
-          totalPrice:  i.unitPrice * i.qty,
-          catalogItem: i.catalogItem ?? null
-        }))
-      },
-      statusHistory: { create: [{ status: 'placed', note: 'Order placed' }] }
+  const data = {
+    orderId,
+    userId:        req.user?.id ?? null,
+    customerName:  customer.name,
+    customerPhone: phone,
+    customerEmail: email || null,
+    customerCity:  customer.city  ?? null,
+    customerAddr:  customer.address,
+    customerNotes: customer.notes ?? null,
+    subtotal,
+    deliveryFee,
+    grandTotal,
+    payment: payment === 'bank' ? 'bank' : 'cod',
+    items: {
+      create: items.map(i => ({
+        productId:   i.productId   ?? null,
+        name:        i.name,
+        nameUrdu:    i.nameUrdu    ?? null,
+        image:       i.image       ?? null,
+        size:        i.size        ?? null,
+        qty:         i.qty,
+        unitPrice:   i.unitPrice,
+        totalPrice:  i.unitPrice * i.qty,
+        catalogItem: i.catalogItem ?? null
+      }))
     },
-    include: { items: true, statusHistory: true }
-  })
+    statusHistory: { create: [{ status: 'placed', note: 'Order placed' }] }
+  }
+  const include = { items: true, statusHistory: true }
+
+  let order
+  try {
+    order = await prisma.order.create({ data, include })
+  } catch (err) {
+    // The email column arrives with `npx prisma db push`. Until that has run on the
+    // server, keep taking orders and put the email in the notes instead.
+    const missingEmailColumn = /customerEmail/.test(String(err?.message)) || err?.code === 'P2022'
+    if (!missingEmailColumn) throw err
+    const { customerEmail, ...rest } = data
+    if (customerEmail) rest.customerNotes = [rest.customerNotes, `Email: ${customerEmail}`].filter(Boolean).join(' | ')
+    // Ask only for the columns the database already has.
+    const select = { items: true, statusHistory: true }
+    for (const field of Object.keys(Prisma.OrderScalarFieldEnum)) if (field !== 'customerEmail') select[field] = true
+    order = await prisma.order.create({ data: rest, select })
+  }
 
   return created(res, order)
 }

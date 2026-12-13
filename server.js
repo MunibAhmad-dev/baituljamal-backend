@@ -35,8 +35,12 @@ app.use(express.json({ limit: '10mb' }))
 app.use(express.urlencoded({ extended: true }))
 if (process.env.NODE_ENV !== 'test') app.use(morgan('dev'))
 
-// Serve uploaded images
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')))
+// Serve uploaded images. Upload names are never reused, so browsers may keep them.
+app.use('/uploads', express.static(path.join(__dirname, 'uploads'), { maxAge: '30d' }))
+
+// Smaller versions of uploaded photos for product lists (before the rate limiter:
+// one shop page loads many photos)
+app.get('/img/:width/:file', require('./utils/thumbnails').thumbnail)
 
 // Global rate limiter — 200 req / 15 min per IP
 app.use(rateLimit({ windowMs: 15 * 60 * 1000, max: 200, standardHeaders: true, legacyHeaders: false }))

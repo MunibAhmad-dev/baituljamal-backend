@@ -147,6 +147,7 @@ model Order {
   user          User?           @relation(fields: [userId], references: [id])
   customerName  String
   customerPhone String
+  customerEmail String?
   customerCity  String?
   customerAddr  String
   customerNotes String?
