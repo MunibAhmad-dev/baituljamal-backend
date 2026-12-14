@@ -116,6 +116,7 @@ model Product {
   hasCatalog    Boolean       @default(false)
   catalogItems  CatalogItem[]
   orderItems    OrderItem[]
+  kitItems      KitItem[]
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 
@@ -184,8 +185,43 @@ model OrderItem {
   unitPrice   Int
   totalPrice  Int
   catalogItem Json?
+  // Set when the line is a whole kit: which kit, and what was in it when ordered
+  kitId       String?
+  kitContents Json?
 
   @@map("order_items")
+}
+
+// A ready-made set of products sold together at one price (e.g. a full room)
+model Kit {
+  id          String    @id @default(cuid())
+  slug        String    @unique
+  name        String
+  nameUrdu    String?
+  description String?
+  image       String?   // optional cover photo; without one, a grid of the products' photos is shown
+  price       Int
+  isActive    Boolean   @default(true)
+  featured    Boolean   @default(true)  // shown on the home page
+  sortOrder   Int       @default(0)
+  items       KitItem[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@map("kits")
+}
+
+model KitItem {
+  id        String  @id @default(cuid())
+  kitId     String
+  kit       Kit     @relation(fields: [kitId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  qty       Int     @default(1)
+  size      String?
+  sortOrder Int     @default(0)
+
+  @@map("kit_items")
 }
 
 model StatusHistory {
@@ -224,4 +260,54 @@ model SiteConfig {
   updatedAt       DateTime @updatedAt
 
   @@map("site_config")
+}
+
+// Money the shop spends (stock, rent, salaries...), for net earnings on the dashboard.
+model Expense {
+  id        String   @id @default(cuid())
+  date      DateTime // the day it was spent (midnight, Pakistan time)
+  amount    Int
+  category  String   // stock, rent, salaries, bills, delivery, shop, ads, other
+  note      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([date])
+  @@map("expenses")
+}
+
+// Chat between a shop visitor and the shop. Visitors need no account: the
+// conversation is found by a secret token kept in their browser.
+model Conversation {
+  id               String        @id @default(cuid())
+  token            String        @unique
+  userId           String?       // set when a signed-in customer chats
+  name             String?
+  phone            String?
+  productId        String?       // the product page the chat was started from
+  status           String        @default("open") // open, closed
+  unreadByShop     Int           @default(0)
+  unreadByCustomer Int           @default(0)
+  shopReadAt       DateTime?
+  customerReadAt   DateTime?
+  lastMessage      String?
+  lastMessageAt    DateTime      @default(now())
+  messages         ChatMessage[]
+  createdAt        DateTime      @default(now())
+
+  @@index([lastMessageAt])
+  @@map("conversations")
+}
+
+model ChatMessage {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  fromShop       Boolean
+  body           String
+  productId      String?      // a product shown with the message
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId, createdAt])
+  @@map("chat_messages")
 }

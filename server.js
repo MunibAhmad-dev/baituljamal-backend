@@ -26,7 +26,7 @@ const corsOptions = {
   origin: (origin, cb) => cb(null, !origin || allowedOrigins.has(origin)),
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Chat-Token'],
   maxAge: 86400,
 }
 app.use(cors(corsOptions))
@@ -42,6 +42,9 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads'), { maxAge: '3
 // one shop page loads many photos)
 app.get('/img/:width/:file', require('./utils/thumbnails').thumbnail)
 
+// Chat with the shop (its own rate limits; the live stream stays open for a long time)
+app.use('/api/chat', require('./routes/chat.routes'))
+
 // Global rate limiter — 200 req / 15 min per IP
 app.use(rateLimit({ windowMs: 15 * 60 * 1000, max: 200, standardHeaders: true, legacyHeaders: false }))
 
@@ -52,6 +55,7 @@ const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 20 })
 app.use('/api/auth',       authLimiter, require('./routes/auth.routes'))
 app.use('/api/products',               require('./routes/product.routes'))
 app.use('/api/categories',             require('./routes/category.routes'))
+app.use('/api/kits',                   require('./routes/kit.routes'))
 app.use('/api/orders',                 require('./routes/order.routes'))
 app.use('/api/admin',                  require('./routes/admin.routes'))
 

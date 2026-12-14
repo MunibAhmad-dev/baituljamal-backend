@@ -8,6 +8,9 @@ const orders      = require('../controllers/admin/orders.controller')
 const users       = require('../controllers/admin/users.controller')
 const config      = require('../controllers/admin/config.controller')
 const banners     = require('../controllers/admin/banners.controller')
+const kits        = require('../controllers/kit.controller')
+const money       = require('../controllers/admin/money.controller')
+const chat        = require('../controllers/chat.controller')
 
 // All admin routes require auth + admin role
 router.use(protect, adminOnly)
@@ -62,6 +65,29 @@ router.post  ('/config/logo',                       upload.single('image'), conf
 router.delete('/config/logo',                       config.removeLogo)
 
 // ── Banners ──────────────────────────────────────────────────────────────────
+router.post  ('/chats/ticket',     chat.adminTicket)
+router.get   ('/chats/unread',     chat.adminUnread)
+router.get   ('/chats',            chat.adminList)
+router.get   ('/chats/:id',        chat.adminGet)
+router.post  ('/chats/:id/messages', chat.adminSend)
+router.post  ('/chats/:id/read',   chat.adminRead)
+router.patch ('/chats/:id',        chat.adminUpdate)
+router.delete('/chats/:id',        chat.adminRemove)
+
+router.get   ('/money/summary',    money.summary)
+router.get   ('/expenses',         money.listExpenses)
+router.post  ('/expenses',         money.createExpense)
+router.put   ('/expenses/:id',     money.updateExpense)
+router.delete('/expenses/:id',     money.deleteExpense)
+
+router.get   ('/kits',             kits.adminList)
+router.get   ('/kits/:id',         kits.adminGet)
+router.post  ('/kits',             kits.create)
+router.put   ('/kits/:id',         kits.update)
+router.delete('/kits/:id',         kits.remove)
+router.post  ('/kits/:id/image',   upload.single('image'), kits.uploadImage)
+router.delete('/kits/:id/image',   kits.removeImage)
+
 router.get   ('/banners',          banners.list)
 router.post  ('/banners',          upload.single('image'), banners.create)
 router.put   ('/banners/:id',      upload.single('image'), banners.update)

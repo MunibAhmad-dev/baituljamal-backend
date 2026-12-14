@@ -3,8 +3,39 @@ const { Prisma }      = require('@prisma/client')
 const generateOrderId = require('../utils/generateOrderId')
 const { ok, created, fail, notFound } = require('../utils/apiResponse')
 
+// Kit lines get their price, name and contents from the shop's own records,
+// never from the browser. Returns the items ready to save, or { error }.
+async function resolveKits(items) {
+  const kitIds = [...new Set(items.map(i => i.kitId).filter(Boolean))]
+  if (!kitIds.length) return { items }
+  const kits = await prisma.kit.findMany({
+    where:   { id: { in: kitIds }, isActive: true },
+    include: { items: { orderBy: { sortOrder: 'asc' }, include: { product: { select: { name: true } } } } },
+  })
+  const byId = Object.fromEntries(kits.map(k => [k.id, k]))
+  const out = []
+  for (const i of items) {
+    if (!i.kitId) { out.push(i); continue }
+    const kit = byId[i.kitId]
+    if (!kit) return { error: 'A kit in your cart is no longer available. Remove it and try again.' }
+    out.push({
+      ...i,
+      productId:   null,
+      name:        kit.name,
+      nameUrdu:    kit.nameUrdu,
+      unitPrice:   kit.price,
+      size:        null,
+      catalogItem: null,
+      kitId:       kit.id,
+      kitContents: kit.items.map(k => ({ name: k.product.name, qty: k.qty, size: k.size })),
+    })
+  }
+  return { items: out }
+}
+
 exports.placeOrder = async (req, res) => {
-  const { customer, items, payment } = req.body
+  const { customer, payment } = req.body
+  let { items } = req.body
   if (!customer?.name || !customer?.phone || !customer?.address)
     return fail(res, 'customer name, phone and address are required', 400)
   if (!items?.length) return fail(res, 'Order must have at least one item', 400)
@@ -13,15 +44,19 @@ exports.placeOrder = async (req, res) => {
   const email = typed || req.user?.email || ''
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail(res, 'Enter a valid email address', 400)
 
+  const resolved = await resolveKits(items)
+  if (resolved.error) return fail(res, resolved.error, 400)
+  items = resolved.items
+
   const config = await prisma.siteConfig
     .findFirst({ select: { freeThreshold: true, flatFee: true } })
     .catch(() => null) ?? { freeThreshold: 5000, flatFee: 300 }
   const subtotal = items.reduce((s, i) => s + i.unitPrice * i.qty, 0)
 
   // Check if any item belongs to a kit category → free delivery
-  let isKitOrder = false
+  let isKitOrder = items.some(i => i.kitId)
   const productIds = items.map(i => i.productId).filter(Boolean)
-  if (productIds.length > 0) {
+  if (!isKitOrder && productIds.length > 0) {
     try {
       const prods = await prisma.product.findMany({
         where:  { id: { in: productIds } },
@@ -64,7 +99,8 @@ exports.placeOrder = async (req, res) => {
         qty:         i.qty,
         unitPrice:   i.unitPrice,
         totalPrice:  i.unitPrice * i.qty,
-        catalogItem: i.catalogItem ?? null
+        catalogItem: i.catalogItem ?? null,
+        ...(i.kitId ? { kitId: i.kitId, kitContents: i.kitContents } : {}),
       }))
     },
     statusHistory: { create: [{ status: 'placed', note: 'Order placed' }] }
